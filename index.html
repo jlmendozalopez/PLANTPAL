@@ -1,0 +1,571 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlantPal — Prototipo Sprint 1</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: linear-gradient(135deg, #1B3A2D 0%, #0f2318 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .phone {
+    width: 100%; max-width: 390px;
+    background: #111; border-radius: 40px; padding: 8px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+  }
+  .screen {
+    background: #f7f9f7; border-radius: 32px; overflow: hidden;
+    height: 760px; position: relative;
+  }
+  .notch {
+    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 120px; height: 26px; background: #111; border-radius: 0 0 16px 16px; z-index: 100;
+  }
+  .scroll { height: 100%; overflow-y: auto; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .statusbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 24px 4px; font-size: 12px; font-weight: 600;
+  }
+  .statusbar.dark { color: #fff; }
+  .statusbar.light { color: #333; }
+  .header-dark { background: #1B3A2D; }
+  .hidden { display: none !important; }
+
+  /* Inputs */
+  .field { margin-bottom: 12px; }
+  .input-box {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 16px; border-radius: 12px;
+    border: 1px solid #e2e2e2; background: #fff; transition: all .2s;
+  }
+  .input-box.error { border-color: #ef4444; background: #fef2f2; }
+  .input-box input {
+    flex: 1; border: none; outline: none; background: transparent;
+    font-size: 14px; color: #333;
+  }
+  .input-box .ico { color: #9ca3af; flex-shrink: 0; display: flex; }
+  .err-msg { color: #ef4444; font-size: 12px; margin: 4px 0 0 4px; }
+
+  /* Buttons */
+  .btn {
+    width: 100%; padding: 14px; border-radius: 12px; border: none;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: transform .1s;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary { background: #4CAF50; color: #fff; }
+  .btn-outline { background: #fff; color: #374151; border: 1px solid #e2e2e2; }
+
+  .content { padding: 24px; margin-top: -16px; border-radius: 24px 24px 0 0; background: #f7f9f7; }
+  h1 { color: #fff; }
+  .title { font-size: 20px; font-weight: 700; color: #1f2937; margin-bottom: 4px; }
+  .subtitle { color: #6b7280; font-size: 14px; margin-bottom: 24px; }
+
+  /* Permissions */
+  .perm {
+    display: flex; align-items: flex-start; gap: 16px;
+    padding: 16px; margin-bottom: 12px; border-radius: 16px;
+    background: #fff; border: 1px solid #f0f0f0;
+  }
+  .perm-ico { width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .perm-info { flex: 1; }
+  .perm-info h3 { font-size: 14px; font-weight: 600; color: #1f2937; }
+  .perm-info p { font-size: 12px; color: #6b7280; margin-top: 2px; line-height: 1.4; }
+  .toggle {
+    width: 48px; height: 28px; border-radius: 14px; background: #ddd;
+    position: relative; cursor: pointer; flex-shrink: 0; margin-top: 4px; transition: background .2s; border: none;
+  }
+  .toggle.on { background: #4CAF50; }
+  .toggle .knob {
+    width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    position: absolute; top: 4px; left: 4px; transition: left .2s;
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  }
+  .toggle.on .knob { left: 24px; }
+
+  /* Camera */
+  .cam-screen { height: 100%; display: flex; flex-direction: column; background: #111; }
+  .cam-top { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; }
+  .cam-top button { background: none; border: none; color: #fff; cursor: pointer; padding: 8px; display: flex; }
+  .cam-top h2 { color: #fff; font-size: 14px; font-weight: 600; }
+  .viewfinder {
+    flex: 1; margin: 8px 16px; border-radius: 16px; overflow: hidden; position: relative;
+    background: #000;
+  }
+  .viewfinder video { width: 100%; height: 100%; object-fit: cover; }
+  .scan-frame {
+    position: absolute; inset: 32px; border: 2px solid rgba(255,255,255,0.3); border-radius: 16px;
+    pointer-events: none; transition: border-color .3s;
+  }
+  .scan-frame.active { border-color: #4CAF50; }
+  .corner { position: absolute; width: 24px; height: 24px; border: 3px solid #fff; }
+  .scan-frame.active .corner { border-color: #4CAF50; }
+  .corner.tl { top: -2px; left: -2px; border-right: none; border-bottom: none; border-radius: 8px 0 0 0; }
+  .corner.tr { top: -2px; right: -2px; border-left: none; border-bottom: none; border-radius: 0 8px 0 0; }
+  .corner.bl { bottom: -2px; left: -2px; border-right: none; border-top: none; border-radius: 0 0 0 8px; }
+  .corner.br { bottom: -2px; right: -2px; border-left: none; border-top: none; border-radius: 0 0 8px 0; }
+  .scanline {
+    position: absolute; left: 8px; right: 8px; height: 2px;
+    background: linear-gradient(90deg, transparent, #4CAF50, transparent);
+    box-shadow: 0 0 12px #4CAF50; display: none;
+  }
+  .cam-hint {
+    position: absolute; bottom: 16px; left: 0; right: 0; text-align: center;
+    color: #fff; font-size: 14px; font-weight: 500;
+  }
+  .cam-controls { padding: 24px; display: flex; align-items: center; justify-content: space-between; }
+  .cam-side-btn { width: 48px; height: 48px; border-radius: 12px; background: #222; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: #9ca3af; }
+  .shutter {
+    width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff;
+    background: none; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: transform .1s;
+  }
+  .shutter:active { transform: scale(0.9); }
+  .shutter .inner { width: 48px; height: 48px; border-radius: 50%; background: #fff; transition: background .2s; }
+  .cam-error {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 32px; text-align: center; gap: 16px;
+  }
+  .cam-error p { color: #fff; font-size: 14px; line-height: 1.5; }
+
+  /* Result */
+  .result-header {
+    background: linear-gradient(180deg, #1B3A2D, #2E7D32); min-height: 200px; position: relative;
+  }
+  .result-img { display: flex; align-items: center; justify-content: center; padding-bottom: 24px; }
+  .result-img img { width: 130px; height: 130px; object-fit: cover; border-radius: 16px; border: 3px solid rgba(255,255,255,.3); }
+  .conf-badge {
+    position: absolute; bottom: 16px; right: 24px; padding: 6px 14px; border-radius: 20px;
+    font-weight: 700; color: #fff; font-size: 14px; display: flex; align-items: center; gap: 4px;
+  }
+  .result-body { background: #fff; margin-top: -16px; border-radius: 24px 24px 0 0; padding: 24px; }
+  .care-item {
+    display: flex; align-items: flex-start; gap: 12px; padding: 12px;
+    border-radius: 12px; margin-bottom: 8px; background: #f7f9f7;
+  }
+  .care-item .ci { flex-shrink: 0; display: flex; }
+  .care-row { display: flex; justify-content: space-between; align-items: center; }
+  .care-label { font-weight: 600; color: #1f2937; font-size: 14px; }
+  .care-value { font-size: 12px; font-weight: 500; color: #4CAF50; }
+  .care-detail { color: #6b7280; font-size: 12px; margin-top: 2px; }
+  .divider { width: 100%; height: 1px; background: #f0f0f0; margin: 16px 0; }
+  .sec-title { font-weight: 700; color: #1f2937; font-size: 14px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+
+  /* Home */
+  .card-action { background: #fff; border-radius: 16px; padding: 20px; border: 1px solid #f0f0f0; margin-bottom: 20px; }
+  .collection-item { background: #fff; border-radius: 16px; padding: 16px; border: 1px solid #f0f0f0; display: flex; align-items: center; gap: 16px; }
+  .collection-thumb { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; }
+  .empty { background: #fff; border-radius: 16px; padding: 32px; border: 2px dashed #e5e5e5; text-align: center; }
+  .pill { font-size: 12px; padding: 4px 10px; border-radius: 12px; font-weight: 600; }
+  .spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .text-emerald { color: #6ee7a8; }
+  .avatar { width: 40px; height: 40px; border-radius: 50%; background: #2A5240; display: flex; align-items: center; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="screen">
+    <div class="notch"></div>
+    <div id="app" class="scroll"></div>
+  </div>
+</div>
+
+<canvas id="capture-canvas" class="hidden"></canvas>
+<input type="file" id="gallery-input" accept="image/*" class="hidden">
+
+<script>
+// ─────────── ICONS (inline SVG) ───────────
+const I = {
+  user: '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  mail: '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  lock: '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  eye: '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+  eyeoff: '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M9.9 4.2A10 10 0 0 1 12 4c6.5 0 10 7 10 7a13 13 0 0 1-2 2.7M6 6.5A13 13 0 0 0 2 11s3.5 7 10 7a10 10 0 0 0 3-.5M3 3l18 18"/></svg>',
+  camera: '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M5 7h3l2-2h4l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3"/></svg>',
+  image: '<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/></svg>',
+  chevronLeft: '<svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+  leaf: '<svg width="16" height="16" fill="none" stroke="#4CAF50" stroke-width="1.5" viewBox="0 0 24 24"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6"/></svg>',
+  bell: '<svg width="20" height="20" fill="none" stroke="#42A5F5" stroke-width="1.5" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>',
+  folder: '<svg width="20" height="20" fill="none" stroke="#FFA726" stroke-width="1.5" viewBox="0 0 24 24"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2Z"/></svg>',
+  cameraGreen: '<svg width="20" height="20" fill="none" stroke="#4CAF50" stroke-width="1.5" viewBox="0 0 24 24"><path d="M5 7h3l2-2h4l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3"/></svg>',
+  shield: '<svg width="14" height="14" fill="none" stroke="#9ca3af" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
+  sparkles: '<svg width="16" height="16" fill="none" stroke="#4CAF50" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.8 2.8M14.9 14.9l2.8 2.8M17.7 6.3l-2.8 2.8M9.1 14.9l-2.8 2.8"/></svg>',
+  plus: '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  refresh: '<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>',
+  water: '<svg width="20" height="20" fill="none" stroke="#42A5F5" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 2.5S5 10 5 14a7 7 0 0 0 14 0c0-4-7-11.5-7-11.5Z"/></svg>',
+  sun: '<svg width="20" height="20" fill="none" stroke="#FFA726" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5"/></svg>',
+  temp: '<svg width="20" height="20" fill="none" stroke="#EF5350" stroke-width="1.5" viewBox="0 0 24 24"><path d="M14 14.76V5a2 2 0 0 0-4 0v9.76a4 4 0 1 0 4 0Z"/></svg>',
+  humidity: '<svg width="20" height="20" fill="none" stroke="#26A69A" stroke-width="1.5" viewBox="0 0 24 24"><path d="M12 2.5S5 10 5 14a7 7 0 0 0 14 0c0-4-7-11.5-7-11.5Z"/><path d="M9 14a3 3 0 0 0 3 3"/></svg>',
+  loader: '<svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" class="spin"><path d="M21 12a9 9 0 1 1-6.2-8.5"/></svg>',
+};
+
+// ─────────── DATA ───────────
+const PLANTS = [
+  { scientific:"Monstera deliciosa", common:"Costilla de Adán", family:"Araceae", confidence:96, emoji:"🪴",
+    care:[
+      {icon:"water",label:"Riego",value:"Cada 7-10 días",detail:"Dejar secar la capa superior del sustrato"},
+      {icon:"sun",label:"Luz",value:"Indirecta brillante",detail:"Evitar sol directo, tolera sombra parcial"},
+      {icon:"temp",label:"Temperatura",value:"18-27°C",detail:"No tolera heladas ni corrientes frías"},
+      {icon:"humidity",label:"Humedad",value:"Alta (60-80%)",detail:"Pulverizar hojas regularmente"}
+    ]},
+  { scientific:"Sansevieria trifasciata", common:"Lengua de suegra", family:"Asparagaceae", confidence:93, emoji:"🌿",
+    care:[
+      {icon:"water",label:"Riego",value:"Cada 14-21 días",detail:"Muy resistente a la sequía"},
+      {icon:"sun",label:"Luz",value:"Tolera baja luz",detail:"Se adapta a casi cualquier condición"},
+      {icon:"temp",label:"Temperatura",value:"15-30°C",detail:"Muy tolerante"},
+      {icon:"humidity",label:"Humedad",value:"Baja-Media",detail:"No necesita humedad extra"}
+    ]},
+  { scientific:"Epipremnum aureum", common:"Pothos dorado", family:"Araceae", confidence:91, emoji:"🍃",
+    care:[
+      {icon:"water",label:"Riego",value:"Cada 7-10 días",detail:"Cuando la tierra esté seca al tacto"},
+      {icon:"sun",label:"Luz",value:"Media a brillante",detail:"Evitar sol directo prolongado"},
+      {icon:"temp",label:"Temperatura",value:"18-30°C",detail:"Evitar temperaturas bajo 10°C"},
+      {icon:"humidity",label:"Humedad",value:"Media (40-60%)",detail:"Se adapta bien a interiores"}
+    ]}
+];
+
+// ─────────── STATE ───────────
+let state = {
+  screen: "register",
+  form: { name:"", email:"", password:"", confirm:"" },
+  showPwd: false,
+  errors: {},
+  perms: { camera:false, notifications:false, gallery:false },
+  loading: false,
+  plant: null,
+  capturedPhoto: null,
+  scanning: false,
+  cameraError: null,
+};
+let stream = null;
+let scanInterval = null;
+
+const app = document.getElementById("app");
+const $ = (id) => document.getElementById(id);
+
+function setState(patch) { Object.assign(state, patch); render(); }
+
+// ─────────── CAMERA ───────────
+async function startCamera() {
+  state.cameraError = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width:{ideal:1280}, height:{ideal:960} },
+      audio: false
+    });
+    const v = $("cam-video");
+    if (v) {
+      v.srcObject = stream;
+      v.onloadedmetadata = () => v.play();
+    }
+  } catch (err) {
+    state.cameraError = "No se pudo acceder a la cámara. Otorga el permiso en tu navegador e inténtalo de nuevo.";
+    render();
+  }
+}
+
+function stopCamera() {
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+}
+
+function runScan() {
+  state.scanning = true;
+  render();
+  const line = $("scanline");
+  if (line) {
+    line.style.display = "block";
+    let pos = 0;
+    scanInterval = setInterval(() => {
+      pos = (pos + 2) % 100;
+      line.style.top = pos + "%";
+    }, 30);
+  }
+  setTimeout(() => {
+    clearInterval(scanInterval);
+    state.scanning = false;
+    state.plant = PLANTS[Math.floor(Math.random() * PLANTS.length)];
+    setState({ screen: "result" });
+  }, 3000);
+}
+
+function capturePhoto() {
+  const v = $("cam-video");
+  const canvas = $("capture-canvas");
+  if (!v || !v.videoWidth) return;
+  canvas.width = v.videoWidth;
+  canvas.height = v.videoHeight;
+  canvas.getContext("2d").drawImage(v, 0, 0);
+  state.capturedPhoto = canvas.toDataURL("image/jpeg", 0.85);
+  stopCamera();
+  runScan();
+}
+
+$("gallery-input").addEventListener("change", (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    state.capturedPhoto = ev.target.result;
+    stopCamera();
+    runScan();
+  };
+  reader.readAsDataURL(file);
+});
+
+// ─────────── VALIDATION ───────────
+function validate() {
+  const e = {};
+  const f = state.form;
+  if (!f.name.trim()) e.name = "Nombre requerido";
+  if (!f.email.includes("@")) e.email = "Correo inválido";
+  if (f.password.length < 8) e.password = "Mínimo 8 caracteres";
+  if (f.password !== f.confirm) e.confirm = "Las contraseñas no coinciden";
+  state.errors = e;
+  return Object.keys(e).length === 0;
+}
+
+function handleRegister() {
+  if (validate()) {
+    setState({ loading: true });
+    setTimeout(() => { setState({ loading: false, screen: "permissions" }); }, 1200);
+  } else { render(); }
+}
+
+// ─────────── COMPONENTS ───────────
+function statusBar(dark) {
+  return `<div class="statusbar ${dark?'dark':'light'}"><span>9:41</span><span>●●● 🔋</span></div>`;
+}
+
+function inputField(id, icon, placeholder, type, key, right) {
+  const err = state.errors[key];
+  return `
+    <div class="field">
+      <div class="input-box ${err?'error':''}">
+        <span class="ico">${icon}</span>
+        <input id="${id}" type="${type}" placeholder="${placeholder}" value="${state.form[key]}"
+          oninput="state.form['${key}']=this.value">
+        ${right||''}
+      </div>
+      ${err?`<p class="err-msg">${err}</p>`:''}
+    </div>`;
+}
+
+// ─────────── SCREENS ───────────
+function screenRegister() {
+  const pwdType = state.showPwd ? "text" : "password";
+  const eyeBtn = `<button class="ico" style="background:none;border:none;cursor:pointer" onclick="setState({showPwd:!state.showPwd})">${state.showPwd?I.eyeoff:I.eye}</button>`;
+  return `
+    <div class="header-dark">
+      ${statusBar(true)}
+      <div style="padding:16px 24px 32px;text-align:center">
+        <div style="font-size:40px;margin-bottom:8px">🌿</div>
+        <h1 style="font-size:24px;font-weight:700;letter-spacing:1px">PlantPal</h1>
+        <p style="color:#6ee7a8;font-size:11px;margin-top:4px;letter-spacing:2px;text-transform:uppercase">Un experto en jardinería en tu bolsillo</p>
+      </div>
+    </div>
+    <div class="content">
+      <h2 class="title">Crear tu cuenta</h2>
+      <p class="subtitle">Comienza a cuidar tus plantas con IA</p>
+      ${inputField("in-name", I.user, "Nombre completo", "text", "name")}
+      ${inputField("in-email", I.mail, "Correo electrónico", "email", "email")}
+      ${inputField("in-pwd", I.lock, "Contraseña (mín. 8 caracteres)", pwdType, "password", eyeBtn)}
+      ${inputField("in-conf", I.lock, "Confirmar contraseña", "password", "confirm")}
+      <button class="btn btn-primary" style="margin-top:8px" onclick="handleRegister()" ${state.loading?'disabled':''}>
+        ${state.loading ? I.loader + ' Creando cuenta...' : 'Crear cuenta'}
+      </button>
+      <p style="text-align:center;font-size:14px;color:#6b7280;margin-top:20px">
+        ¿Ya tienes cuenta? <span style="color:#4CAF50;font-weight:600;cursor:pointer" onclick="setState({screen:'permissions'})">Inicia sesión</span>
+      </p>
+    </div>`;
+}
+
+function screenPermissions() {
+  const fn = state.form.name ? state.form.name.split(" ")[0] : "";
+  const perms = [
+    {key:"camera",icon:I.camera.replace('stroke="currentColor"','stroke="#4CAF50"'),title:"Cámara",desc:"Para tomar fotos de tus plantas y analizarlas con IA",color:"#4CAF50"},
+    {key:"notifications",icon:I.bell,title:"Notificaciones",desc:"Para recordarte cuándo regar y cuidar tus plantas",color:"#42A5F5"},
+    {key:"gallery",icon:I.folder,title:"Galería",desc:"Para seleccionar fotos existentes de tus plantas",color:"#FFA726"},
+  ];
+  return `
+    <div class="header-dark">
+      ${statusBar(true)}
+      <div style="padding:8px 24px 24px;text-align:center">
+        <div style="font-size:32px;margin-bottom:4px">🌿</div>
+        <h1 style="font-size:18px;font-weight:700">¡Bienvenido${fn?`, ${fn}`:''}!</h1>
+      </div>
+    </div>
+    <div class="content">
+      <h2 class="title">Permisos necesarios</h2>
+      <p class="subtitle">PlantPal necesita algunos permisos para funcionar correctamente.</p>
+      ${perms.map(p=>`
+        <div class="perm">
+          <div class="perm-ico" style="background:${p.color}18">${p.icon}</div>
+          <div class="perm-info"><h3>${p.title}</h3><p>${p.desc}</p></div>
+          <button class="toggle ${state.perms[p.key]?'on':''}" onclick="state.perms['${p.key}']=!state.perms['${p.key}'];render()">
+            <span class="knob"></span>
+          </button>
+        </div>`).join('')}
+      <button class="btn btn-primary" style="margin-top:16px" onclick="setState({screen:'home'})">Continuar</button>
+      <div style="display:flex;align-items:center;gap:8px;justify-content:center;margin-top:16px">
+        ${I.shield}<p style="font-size:12px;color:#9ca3af;text-align:center">Puedes cambiar estos permisos en cualquier momento desde Ajustes</p>
+      </div>
+    </div>`;
+}
+
+function screenHome() {
+  const fn = state.form.name ? state.form.name.split(" ")[0] : "Usuario";
+  let collection;
+  if (state.plant) {
+    const photo = state.capturedPhoto
+      ? `<img src="${state.capturedPhoto}" class="collection-thumb">`
+      : `<div class="collection-thumb" style="background:#E8F5E9;display:flex;align-items:center;justify-content:center;font-size:28px">${state.plant.emoji}</div>`;
+    collection = `
+      <div class="collection-item">
+        ${photo}
+        <div style="flex:1">
+          <p style="font-weight:600;color:#1f2937;font-size:14px">${state.plant.common}</p>
+          <p style="color:#6b7280;font-size:12px;font-style:italic">${state.plant.scientific}</p>
+        </div>
+        <span class="pill" style="background:#E8F5E9;color:#2E7D32">${state.plant.confidence}%</span>
+      </div>`;
+  } else {
+    collection = `<div class="empty"><div style="font-size:36px;opacity:.3;margin-bottom:12px">🌱</div><p style="color:#9ca3af;font-size:14px">Aún no tienes plantas</p><p style="color:#9ca3af;font-size:12px;margin-top:4px">Escanea tu primera planta para comenzar</p></div>`;
+  }
+  return `
+    <div class="header-dark">
+      ${statusBar(true)}
+      <div style="padding:8px 24px 40px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div>
+            <p style="color:#6ee7a8;font-size:12px">Hola, ${fn} 👋</p>
+            <h1 style="font-size:20px;font-weight:700">Mi jardín</h1>
+          </div>
+          <div class="avatar">${I.user.replace('stroke="currentColor"','stroke="#6ee7a8"')}</div>
+        </div>
+      </div>
+    </div>
+    <div class="content">
+      <div class="card-action">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          ${I.sparkles}<h3 style="font-weight:700;color:#1f2937">Identificar planta</h3>
+        </div>
+        <p style="color:#6b7280;font-size:14px;margin-bottom:16px">Toma una foto o sube una imagen para identificar tu planta con IA</p>
+        <button class="btn btn-primary" onclick="setState({screen:'camera'})">${I.camera} Escanear planta</button>
+      </div>
+      <h3 class="sec-title">${I.leaf} Mi colección</h3>
+      ${collection}
+    </div>`;
+}
+
+function screenCamera() {
+  if (state.cameraError) {
+    return `
+      <div class="cam-screen">
+        ${statusBar(true)}
+        <div class="cam-top">
+          <button onclick="stopCamera();setState({screen:'home'})">${I.chevronLeft}</button>
+          <h2>Identificar planta</h2><div style="width:38px"></div>
+        </div>
+        <div class="viewfinder">
+          <div class="cam-error">
+            <div style="font-size:48px">📷</div>
+            <p>${state.cameraError}</p>
+            <button class="btn btn-primary" style="width:auto;padding:12px 24px" onclick="startCamera()">Reintentar</button>
+            <button class="btn btn-outline" style="width:auto;padding:12px 24px;background:#222;color:#fff;border-color:#444" onclick="document.getElementById('gallery-input').click()">Usar galería</button>
+          </div>
+        </div>
+      </div>`;
+  }
+  return `
+    <div class="cam-screen">
+      ${statusBar(true)}
+      <div class="cam-top">
+        <button onclick="stopCamera();setState({screen:'home'})">${I.chevronLeft}</button>
+        <h2>Identificar planta</h2><div style="width:38px"></div>
+      </div>
+      <div class="viewfinder">
+        <video id="cam-video" autoplay playsinline muted></video>
+        <div class="scan-frame ${state.scanning?'active':''}">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+        </div>
+        <div id="scanline" class="scanline"></div>
+        <div class="cam-hint">${state.scanning?'Analizando con IA...':'Apunta a tu planta'}</div>
+      </div>
+      <div class="cam-controls">
+        <button class="cam-side-btn" onclick="document.getElementById('gallery-input').click()">${I.image}</button>
+        <button class="shutter" onclick="capturePhoto()" ${state.scanning?'disabled':''}>
+          <div class="inner" style="${state.scanning?'background:#4CAF50;display:flex;align-items:center;justify-content:center':''}">${state.scanning?I.loader.replace('stroke="currentColor"','stroke="#fff"'):''}</div>
+        </button>
+        <div style="width:48px"></div>
+      </div>
+    </div>`;
+}
+
+function careIcon(type){ return I[type] || I.leaf; }
+
+function screenResult() {
+  const p = state.plant;
+  const photo = state.capturedPhoto
+    ? `<img src="${state.capturedPhoto}" alt="planta">`
+    : `<div style="font-size:90px">${p.emoji}</div>`;
+  return `
+    <div class="result-header">
+      ${statusBar(true)}
+      <div class="cam-top">
+        <button onclick="setState({screen:'camera'})">${I.chevronLeft}</button>
+        <h2 style="flex:1;text-align:center;margin-right:38px">Resultado</h2>
+      </div>
+      <div class="result-img">${photo}</div>
+      <div class="conf-badge" style="background:${p.confidence>=90?'#4CAF50':'#FFA726'}">${I.sparkles.replace(/stroke="#4CAF50"/,'stroke="#fff"')} ${p.confidence}%</div>
+    </div>
+    <div class="result-body">
+      <h2 style="font-size:20px;font-weight:700;color:#1f2937">${p.scientific}</h2>
+      <p style="color:#6b7280;font-size:14px">${p.common}</p>
+      <p style="color:#9ca3af;font-size:12px;margin-top:4px">Familia: ${p.family}</p>
+      <div class="divider"></div>
+      <h3 class="sec-title">${I.leaf} Cuidados recomendados</h3>
+      ${p.care.map(c=>`
+        <div class="care-item">
+          <span class="ci">${careIcon(c.icon)}</span>
+          <div style="flex:1">
+            <div class="care-row"><span class="care-label">${c.label}</span><span class="care-value">${c.value}</span></div>
+            <p class="care-detail">${c.detail}</p>
+          </div>
+        </div>`).join('')}
+      <div style="display:flex;gap:12px;margin-top:20px">
+        <button class="btn btn-primary" onclick="setState({screen:'home'})">${I.plus} Guardar planta</button>
+        <button class="btn btn-outline" onclick="state.capturedPhoto=null;setState({screen:'camera'})">${I.refresh} Nuevo escaneo</button>
+      </div>
+    </div>`;
+}
+
+// ─────────── RENDER ───────────
+function render() {
+  let html = "";
+  switch (state.screen) {
+    case "register": html = screenRegister(); break;
+    case "permissions": html = screenPermissions(); break;
+    case "home": html = screenHome(); break;
+    case "camera": html = screenCamera(); break;
+    case "result": html = screenResult(); break;
+  }
+  app.innerHTML = html;
+  // Start camera after DOM is painted
+  if (state.screen === "camera" && !state.cameraError && !state.scanning) {
+    setTimeout(startCamera, 50);
+  }
+}
+
+render();
+</script>
+</body>
+</html>
